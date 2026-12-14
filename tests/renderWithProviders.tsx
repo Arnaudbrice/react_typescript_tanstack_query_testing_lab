@@ -6,7 +6,7 @@ import { createQueryClient } from "../src/lib/queryClient";
 export function renderWithProviders(
   ui: ReactElement, //for example a component
 
-  queryClient = createQueryClient(),
+  queryClient = createQueryClient(), //creates default queryClient
 ) {
   // const queryClient = createQueryClient();
 
