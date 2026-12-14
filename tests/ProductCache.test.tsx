@@ -832,7 +832,7 @@ describe("product query cache", () => {
     expect(getRequestCount).toBe(1);
     unmount();
 
-    //! render ProductList again
+    //! render ProductList again with the same queryClient
     renderWithProviders(<ProductList />, queryClient);
 
     expect(await screen.findByText(/Mechanical Keyboard/i)).toBeInTheDocument();
@@ -886,5 +886,51 @@ describe("product query cache", () => {
     ).toBeInTheDocument();
     // optimistic update is visible in the UI, so get has been called once
     expect(getRequestCount).toBe(1);
+  });
+
+  it("should remove inactive query data after gcTime and fetch again on remount", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          staleTime: 30_000,
+          gcTime: 100,
+          retry: false,
+        },
+      },
+    });
+
+    let requestCounter = 0;
+    server.use(
+      http.get("/api/products", () => {
+        requestCounter++;
+        const products = initialProducts;
+
+        return HttpResponse.json(products);
+      }),
+    );
+
+    const { unmount } = renderWithProviders(<ProductList />, queryClient);
+
+    expect(await screen.findByText(/Mechanical Keyboard/i)).toBeInTheDocument();
+
+    expect(requestCounter).toBe(1);
+
+    const cachedProducts = queryClient.getQueryData<Product[]>(productKeys.all);
+
+    expect(cachedProducts).toEqual(initialProducts);
+    unmount();
+
+    await waitFor(() => {
+      expect(
+        queryClient.getQueryData<Product[]>(productKeys.all),
+      ).toBeUndefined();
+    });
+
+    renderWithProviders(<ProductList />, queryClient);
+
+    expect(await screen.findByText(/Mechanical Keyboard/i)).toBeInTheDocument();
+    expect(await screen.findByText(/TypeScript Handbook/i)).toBeInTheDocument();
+
+    expect(requestCounter).toBe(2);
   });
 });
